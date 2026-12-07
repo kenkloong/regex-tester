@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regex Tester — Test regular expressions live in your browser</title>
+<style>
+  :root { --bg: #0f172a; --panel: #1e293b; --text: #e2e8f0; --muted: #94a3b8;
+          --accent: #38bdf8; --ok: #4ade80; --err: #f87171; --match: #facc15; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg);
+         color: var(--text); min-height: 100vh; padding: 24px 16px 48px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  h1 span { color: var(--accent); }
+  p.sub { color: var(--muted); margin-bottom: 20px; }
+  .panel { background: var(--panel); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 6px; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .row input[type=text] { flex: 1; }
+  input[type=text], textarea {
+    width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+    color: var(--text); font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 1rem; padding: 10px 12px; outline: none;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent); }
+  textarea { min-height: 130px; resize: vertical; line-height: 1.6; }
+  .flags { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .9rem; }
+  .flags label { display: inline-flex; align-items: center; gap: 5px; color: var(--text);
+                 margin: 0; cursor: pointer; }
+  .flags input { accent-color: var(--accent); }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .presets button, .actions button {
+    background: #334155; color: var(--text); border: none; border-radius: 999px;
+    padding: 6px 14px; font-size: .85rem; cursor: pointer;
+  }
+  .presets button:hover, .actions button:hover { background: #475569; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .actions button.primary { background: var(--accent); color: #082f49; font-weight: 600; }
+  #status { font-size: .9rem; margin-top: 12px; min-height: 1.2em; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
+  #highlight {
+    white-space: pre-wrap; word-break: break-word; line-height: 1.6;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 1rem;
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+    padding: 10px 12px; min-height: 60px;
+  }
+  #highlight mark { background: var(--match); color: #422006; border-radius: 3px; padding: 0 1px; }
+  #highlight mark:nth-child(even) { background: #a5f3fc; }
+  #matches { list-style: none; margin-top: 10px; font-size: .9rem; }
+  #matches li { background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+                padding: 8px 10px; margin-bottom: 6px; font-family: ui-monospace, monospace;
+                word-break: break-all; }
+  #matches li b { color: var(--accent); }
+  .empty { color: var(--muted); font-size: .9rem; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Regex <span>Tester</span></h1>
+  <p class="sub">Type a pattern and some text — matches highlight live. Everything runs locally, nothing is uploaded.</p>
+
+  <div class="panel">
+    <label for="pattern">Regular expression</label>
+    <div class="row">
+      <span style="align-self:center;color:var(--muted);font-family:monospace">/</span>
+      <input type="text" id="pattern" placeholder="\b[\w.]+@[\w.]+\.\w+\b" spellcheck="false" autocomplete="off">
+      <span style="align-self:center;color:var(--muted);font-family:monospace">/</span>
+      <input type="text" id="flagsInput" value="g" style="flex:0 0 70px" spellcheck="false" title="Flags">
+    </div>
+    <div class="flags">
+      <label><input type="checkbox" data-flag="g" checked> g — global</label>
+      <label><input type="checkbox" data-flag="i"> i — ignore case</label>
+      <label><input type="checkbox" data-flag="m"> m — multiline</label>
+      <label><input type="checkbox" data-flag="s"> s — dot matches newline</label>
+      <label><input type="checkbox" data-flag="u"> u — unicode</label>
+    </div>
+    <div class="presets" id="presets"></div>
+    <div id="status"></div>
+  </div>
+
+  <div class="panel">
+    <label for="text">Test string</label>
+    <textarea id="text" spellcheck="false">Contact us at hello@example.com or support@regex.tools.
+Order #12345 shipped on 2026-12-07, tracking 1Z999AA10123456784.
+Call +1 (555) 123-4567 for help.</textarea>
+    <div class="actions">
+      <button class="primary" id="copyBtn">Copy highlighted result</button>
+      <button id="clearBtn">Clear text</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <label>Highlighted matches</label>
+    <div id="highlight"></div>
+  </div>
+
+  <div class="panel">
+    <label>Match details</label>
+    <ul id="matches"></ul>
+    <p class="empty" id="noMatch">No matches yet.</p>
+  </div>
+
+  <footer>Regex Tester — a tiny single-file tool. Open index.html in any browser.</footer>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const patternEl = $("pattern"), flagsEl = $("flagsInput"), textEl = $("text");
+const statusEl = $("status"), highlightEl = $("highlight"),
+      matchesEl = $("matches"), noMatchEl = $("noMatch");
+
+const PRESETS = [
+  ["Email",       String.raw`\b[\w.+-]+@[\w-]+\.[\w.]+\b`],
+  ["URL",         String.raw`https?://[^\s/$.?#].[^\s]*`],
+  ["Date YYYY-MM-DD", String.raw`\b\d{4}-\d{2}-\d{2}\b`],
+  ["Phone (US)",  String.raw`\+?1?[\s(-]*\d{3}[)\s-]*\d{3}[\s-]*\d{4}`],
+  ["Hashtag",     String.raw`#\w+`],
+  ["Hex color",   String.raw`#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\b`],
+  ["Numbers",     String.raw`-?\d+(?:\.\d+)?`],
+  ["Words",       String.raw`\b\w+\b`],
+];
+
+PRESETS.forEach(([name, re]) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.addEventListener("click", () => { patternEl.value = re; run(); patternEl.focus(); });
+  $("presets").appendChild(b);
+});
+
+function flagsFromBoxes() {
+  return [...document.querySelectorAll(".flags input")]
+    .filter(c => c.checked).map(c => c.dataset.flag).join("");
+}
+function syncFlagBoxes() {
+  const f = new Set(flagsEl.value.split(""));
+  document.querySelectorAll(".flags input").forEach(c => { c.checked = f.has(c.dataset.flag); });
+}
+document.querySelectorAll(".flags input").forEach(c =>
+  c.addEventListener("change", () => { flagsEl.value = flagsFromBoxes(); run(); }));
+flagsEl.addEventListener("input", () => { syncFlagBoxes(); run(); });
+
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function run() {
+  const src = patternEl.value, flags = flagsEl.value, text = textEl.value;
+  let re;
+  try {
+    re = new RegExp(src, flags);
+  } catch (e) {
+    statusEl.textContent = "Invalid pattern: " + e.message;
+    statusEl.className = "err";
+    highlightEl.textContent = text;
+    matchesEl.innerHTML = ""; noMatchEl.style.display = "";
+    return;
+  }
+  if (!src) {
+    statusEl.textContent = "Enter a pattern to start matching.";
+    statusEl.className = "";
+    highlightEl.textContent = text;
+    matchesEl.innerHTML = ""; noMatchEl.style.display = "";
+    return;
+  }
+
+  const matches = [...text.matchAll(new RegExp(src, flags.includes("g") ? flags : flags + "g"))];
+  const count = matches.length;
+  statusEl.textContent = count === 0 ? "No matches found."
+    : count + (count === 1 ? " match" : " matches") + " found.";
+  statusEl.className = count ? "ok" : "";
+
+  // Highlight: walk matches and rebuild the text with <mark> spans.
+  let html = "", last = 0;
+  for (const m of matches) {
+    const start = m.index, end = start + m[0].length;
+    html += escapeHtml(text.slice(last, start));
+    html += "<mark>" + escapeHtml(m[0] || "∅") + "</mark>";
+    last = end;
+    if (m[0].length === 0) { /* zero-width match: avoid infinite loop, matchAll already advances */ }
+  }
+  html += escapeHtml(text.slice(last));
+  highlightEl.innerHTML = html || "&nbsp;";
+
+  matchesEl.innerHTML = "";
+  matches.forEach((m, i) => {
+    const li = document.createElement("li");
+    const groups = m.slice(1).map((g, gi) =>
+      " $" + (gi + 1) + "=" + (g === undefined ? "undefined" : JSON.stringify(g))).join("");
+    li.innerHTML = "<b>#" + (i + 1) + "</b> [" + m.index + "–" + (m.index + m[0].length) + "] "
+      + escapeHtml(JSON.stringify(m[0])) + (groups ? " <span style='color:var(--muted)'>" + escapeHtml(groups) + "</span>" : "");
+    matchesEl.appendChild(li);
+  });
+  noMatchEl.style.display = count ? "none" : "";
+}
+
+patternEl.addEventListener("input", run);
+textEl.addEventListener("input", run);
+$("copyBtn").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(highlightEl.innerText); statusEl.textContent = "Result copied to clipboard."; statusEl.className = "ok"; }
+  catch { statusEl.textContent = "Clipboard access denied by the browser."; statusEl.className = "err"; }
+});
+$("clearBtn").addEventListener("click", () => { textEl.value = ""; run(); textEl.focus(); });
+
+patternEl.value = PRESETS[0][1];
+run();
+</script>
+</body>
+</html>
